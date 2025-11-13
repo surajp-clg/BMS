@@ -1,458 +1,215 @@
 <!DOCTYPE html>
 <html lang="en" class="dark">
-    <head>
-        <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width,initial-scale=1" />
-        <title>Battery Telemetry Dashboard</title>
-        <script src="https://cdn.tailwindcss.com"></script>
-        <script>
-            // Tailwind config (enable dark mode class strategy)
-            tailwind.config = { darkMode: 'class' }
-        </script>
-        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.3.0/chart.min.css" />
-        <style>
-            /* small helpers */
-            .glass { background: rgba(255,255,255,0.04); }
-            .card { transition: transform .12s ease, box-shadow .12s ease; }
-            .card:hover{ transform: translateY(-4px); box-shadow: 0 8px 30px rgba(2,6,23,0.6); }
-            .badge { font-weight:600; padding:.2rem .5rem; border-radius:999px; }
-            .blink { animation: pulse 1.8s infinite; }
-            @keyframes pulse { 0%{opacity:1}50%{opacity:.6}100%{opacity:1} }
-            /* ensure charts fill container */
-            canvas { width:100% !important; height:260px !important; }
-        </style>
-    </head>
-    <body class="bg-gray-900 text-gray-100 min-h-screen font-sans">
-        <div class="flex">
-            <!-- Sidebar -->
-            <aside class="w-64 bg-gray-800/60 glass p-4 space-y-6 min-h-screen">
-                <div class="flex items-center justify-between">
-                    <div>
-                        <h1 class="text-xl font-bold">Battery Telemetry</h1>
-                        <p class="text-sm text-gray-400">Dashboard</p>
-                    </div>
-                </div>
-                <nav class="mt-6 space-y-1">
-                    <a class="block px-3 py-2 rounded-md hover:bg-gray-700" href="#">Dashboard</a>
-                    <a class="block px-3 py-2 rounded-md hover:bg-gray-700" href="#historical">Historical Trends</a>
-                    <a class="block px-3 py-2 rounded-md hover:bg-gray-700" href="#alerts">Alerts</a>
-                    <a class="block px-3 py-2 rounded-md hover:bg-gray-700" href="#system">System Health</a>
-                    <a class="block px-3 py-2 rounded-md hover:bg-gray-700" href="#settings">Settings</a>
-                    <button id="logoutBtn" class="w-full text-left px-3 py-2 rounded-md hover:bg-gray-700">Logout</button>
-                </nav>
-            </aside>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Battery Telemetry Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    tailwind.config = { darkMode: 'class' }
+  </script>
+  <style>
+    .glass { background: rgba(255,255,255,0.04); }
+    .card { transition: transform .12s ease, box-shadow .12s ease; }
+    .card:hover { transform: translateY(-4px); box-shadow: 0 8px 30px rgba(2,6,23,0.6); }
+  </style>
+</head>
+<body class="bg-gray-900 text-gray-100 min-h-screen font-sans">
 
-            <!-- Main content -->
-            <main class="flex-1 p-6 space-y-6">
-                <!-- Header bar -->
-                <header class="flex items-center justify-between">
-                    <div class="flex items-center space-x-4">
-                        <h2 class="text-2xl font-semibold">Battery Telemetry Dashboard</h2>
-                        <span id="clock" class="text-sm text-gray-400"></span>
-                    </div>
-                    <div class="flex items-center space-x-3">
-                    <button id="themeToggle" class="px-3 py-2 bg-gray-800/40 rounded-md">Toggle Light</button>
-                    <button id="notifBtn" title="Notifications" class="p-2 rounded-md hover:bg-gray-800/40">🔔<span id="alertCount" class="ml-1 text-sm text-red-400 font-semibold"></span></button>
-                    <button id="settingsBtn" title="Settings" class="p-2 rounded-md hover:bg-gray-800/40">⚙️</button>
-                        <div class="flex items-center space-x-2 p-2 rounded-md hover:bg-gray-800/40">
-                            <img src="https://avatars.dicebear.com/api/initials/user.svg" class="w-8 h-8 rounded-full" alt="avatar"/>
-                            <div class="text-sm">
-                                <div>Anurag</div>
-                                <div class="text-xs text-gray-400">Admin</div>
-                            </div>
-                        </div>
-                    </div>
-                </header>
+  <!-- LOGIN & REGISTER VIEW -->
+  <div id="authView" class="flex items-center justify-center h-screen hidden">
+    <div class="bg-gray-800 p-8 rounded-lg w-96 text-center">
+      <h1 id="authTitle" class="text-2xl font-bold mb-6">Login</h1>
+      <input id="username" placeholder="Username" class="w-full mb-3 px-3 py-2 rounded bg-gray-700"/>
+      <input id="password" type="password" placeholder="Password" class="w-full mb-4 px-3 py-2 rounded bg-gray-700"/>
+      <button id="authBtn" class="w-full bg-green-600 py-2 rounded">Login</button>
+      <p id="authSwitch" class="text-sm mt-3 cursor-pointer text-blue-400 hover:underline">
+        Don’t have an account? Register
+      </p>
+    </div>
+  </div>
 
-                <!-- Real-time monitoring -->
-                <section class="grid lg:grid-cols-3 gap-6">
-                    <div class="lg:col-span-2 space-y-4">
-                        <div class="flex gap-4">
-                            <div class="flex-1 card glass p-4 rounded-lg">
-                                <div class="flex justify-between items-center mb-2">
-                                    <h3 class="font-semibold">Voltage (V)</h3>
-                                    <div class="text-sm text-gray-400">Live</div>
-                                </div>
-                                <canvas id="voltageChart"></canvas>
-                            </div>
-                            <div class="flex-1 card glass p-4 rounded-lg">
-                                <div class="flex justify-between items-center mb-2">
-                                    <h3 class="font-semibold">Temperature (°C)</h3>
-                                    <div class="text-sm text-gray-400">Live</div>
-                                </div>
-                                <canvas id="tempChart"></canvas>
-                            </div>
-                        </div>
-
-                        <!-- Cell Health Summary: table -->
-                        <div class="card p-4 rounded-lg bg-gray-800/50">
-                            <div class="flex items-center justify-between mb-3">
-                                <h3 class="text-lg font-medium">Cell Health Summary</h3>
-                                <div class="flex items-center gap-2">
-                                    <input id="filterInput" placeholder="Filter by ID or status" class="px-2 py-1 rounded bg-gray-900 text-sm" />
-                                    <button id="downloadCsv" class="px-3 py-1 bg-green-600 rounded text-sm">Download CSV</button>
-                                </div>
-                            </div>
-                            <div class="overflow-x-auto">
-                                <table id="cellsTable" class="min-w-full text-sm table-auto">
-                                    <thead>
-                                        <tr class="text-left text-gray-400">
-                                            <th class="px-3 py-2 cursor-pointer" data-key="id">Cell ID ⬍</th>
-                                            <th class="px-3 py-2 cursor-pointer" data-key="voltage">Voltage (V)</th>
-                                            <th class="px-3 py-2 cursor-pointer" data-key="temp">Temp (°C)</th>
-                                            <th class="px-3 py-2 cursor-pointer" data-key="cycles">Charge Cycles</th>
-                                            <th class="px-3 py-2">Status</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="cellsTbody" class="divide-y divide-gray-700/40"></tbody>
-                                </table>
-                            </div>
-                        </div>
-
-                        <!-- Historical Performance -->
-                        <div id="historical" class="card p-4 rounded-lg bg-gray-800/50">
-                            <div class="flex justify-between items-center mb-3">
-                                <h3 class="text-lg font-medium">Historical Performance</h3>
-                                <div class="flex items-center gap-2">
-                                    <select id="cellFilter" class="px-2 py-1 rounded bg-gray-900 text-sm">
-                                        <option value="all">All cells</option>
-                                    </select>
-                                    <input id="dateFrom" type="date" class="px-2 py-1 rounded bg-gray-900 text-sm" />
-                                    <input id="dateTo" type="date" class="px-2 py-1 rounded bg-gray-900 text-sm" />
-                                </div>
-                            </div>
-                            <canvas id="historicalChart"></canvas>
-                        </div>
-                    </div>
-
-                    <!-- Right sidebar: alerts + quick stats -->
-                    <aside class="space-y-4">
-                        <div class="card p-4 rounded-lg bg-gray-800/60">
-                            <div class="flex items-center justify-between">
-                                <div>
-                                    <h4 class="text-sm text-gray-300">Total active cells</h4>
-                                    <div id="totalCells" class="text-2xl font-bold">0</div>
-                                </div>
-                                <div>
-                                    <h4 class="text-sm text-gray-300">Avg Voltage</h4>
-                                    <div id="avgVoltage" class="text-2xl font-bold">0.0 V</div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div id="alerts" class="card p-4 rounded-lg bg-gray-800/60 max-h-96 overflow-y-auto">
-                            <div class="flex items-center justify-between mb-2">
-                                <h4 class="font-medium">Anomaly Alerts</h4>
-                                <button id="markAllResolved" class="text-sm text-green-400">Mark all resolved</button>
-                            </div>
-                            <ul id="alertsList" class="space-y-2"></ul>
-                        </div>
-                    </aside>
-                </section>
-
-                <!-- System Health / Admin view -->
-                <section id="system" class="grid grid-cols-1 md:grid-cols-4 gap-4">
-                    <div class="card p-4 rounded-lg bg-gray-800/60">
-                        <h5 class="text-xs text-gray-400">Active Cells</h5>
-                        <div id="cardTotal" class="text-2xl font-bold">0</div>
-                    </div>
-                    <div class="card p-4 rounded-lg bg-gray-800/60">
-                        <h5 class="text-xs text-gray-400">Average Voltage</h5>
-                        <div id="cardAvgV" class="text-2xl font-bold">0.0 V</div>
-                    </div>
-                    <div class="card p-4 rounded-lg bg-gray-800/60">
-                        <h5 class="text-xs text-gray-400">Average Temp</h5>
-                        <div id="cardAvgT" class="text-2xl font-bold">0.0 °C</div>
-                    </div>
-                    <div class="card p-4 rounded-lg bg-gray-800/60">
-                        <h5 class="text-xs text-gray-400">Anomalies Today</h5>
-                        <div id="cardAnom" class="text-2xl font-bold">0</div>
-                        <button id="downloadReport" class="mt-2 px-3 py-1 bg-blue-600 rounded text-sm">Download Report</button>
-                    </div>
-                </section>
-
-                        <footer class="text-sm text-gray-500 mt-6">Prototype: Mock live updates — replace simulation with WebSocket endpoint for real data.</footer>
-      
-                    <!-- Settings modal -->
-                    <div id="settingsModal" class="fixed inset-0 bg-black/60 flex items-center justify-center hidden">
-                        <div class="bg-gray-800 text-gray-100 p-6 rounded w-96">
-                            <h3 class="text-lg font-semibold mb-2">Settings</h3>
-                            <label class="block text-sm text-gray-400 mb-1">WebSocket URL</label>
-                            <input id="wsUrl" class="w-full px-3 py-2 mb-3 bg-gray-900 rounded text-sm" placeholder="wss://example.com/telemetry" />
-                            <div class="flex justify-end gap-2">
-                                <button id="closeSettings" class="px-3 py-1 bg-gray-600 rounded text-sm">Close</button>
-                                <button id="saveSettings" class="px-3 py-1 bg-green-600 rounded text-sm">Save</button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Toast container -->
-                    <div id="toastContainer" class="fixed bottom-6 right-6 flex flex-col gap-2 z-50"></div>
-            </main>
+  <!-- DASHBOARD VIEW -->
+  <div id="dashboardView" class="hidden">
+    <div class="flex">
+      <!-- Sidebar -->
+      <aside class="w-64 bg-gray-800/60 glass p-4 space-y-6 min-h-screen">
+        <div>
+          <h1 class="text-xl font-bold">Battery Telemetry</h1>
+          <p class="text-sm text-gray-400">Dashboard</p>
         </div>
+        <nav class="mt-6 space-y-1">
+          <a class="block px-3 py-2 rounded-md hover:bg-gray-700" href="#">Dashboard</a>
+          <a class="block px-3 py-2 rounded-md hover:bg-gray-700" href="#charts">Live Charts</a>
+          <a class="block px-3 py-2 rounded-md hover:bg-gray-700" href="#alerts">Alerts</a>
+          <button id="logoutBtn" class="w-full text-left px-3 py-2 rounded-md hover:bg-gray-700">Logout</button>
+        </nav>
+      </aside>
 
-        <!-- Chart.js -->
-        <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-        <script>
-            // --- Mock dataset and config ---
-            const CELL_COUNT = 6; // sample cells
-            let cells = Array.from({length: CELL_COUNT}, (_,i)=>({
-                id: 'Cell ' + (i+1),
-                voltage: +(3.6 + Math.random()*0.6).toFixed(3),
-                temp: +(20 + Math.random()*10).toFixed(1),
-                cycles: Math.floor(50 + Math.random()*400),
-                status: 'normal'
-            }));
+      <!-- Main Content -->
+      <main class="flex-1 p-6 space-y-6">
+        <header class="flex items-center justify-between">
+          <h2 class="text-2xl font-semibold">Welcome, <span id="usernameDisplay"></span> 👋</h2>
+          <button id="themeToggle" class="px-3 py-2 bg-gray-800/40 rounded-md">Toggle Theme</button>
+        </header>
 
-            // helper: format time HH:MM:SS
-            function timeNow(){ const d=new Date(); return d.toLocaleTimeString(); }
+        <!-- Stats -->
+        <section class="grid grid-cols-3 gap-4">
+          <div class="card p-4 bg-gray-800/50 rounded-lg text-center">
+            <p class="text-sm text-gray-400">Total Cells</p>
+            <p id="cellCount" class="text-2xl font-bold">0</p>
+          </div>
+          <div class="card p-4 bg-gray-800/50 rounded-lg text-center">
+            <p class="text-sm text-gray-400">Average Voltage</p>
+            <p id="avgVoltage" class="text-2xl font-bold">0.0 V</p>
+          </div>
+          <div class="card p-4 bg-gray-800/50 rounded-lg text-center">
+            <p class="text-sm text-gray-400">Average Temp</p>
+            <p id="avgTemp" class="text-2xl font-bold">0 °C</p>
+          </div>
+        </section>
 
-            // realtime clock
-            const clockEl = document.getElementById('clock');
-            function updateClock(){ clockEl.textContent = new Date().toLocaleString(); }
-            setInterval(updateClock, 1000); updateClock();
+        <!-- Charts -->
+        <section id="charts" class="grid grid-cols-2 gap-6">
+          <div class="card p-4 bg-gray-800/50 rounded-lg">
+            <h3 class="font-semibold mb-2">Voltage (V)</h3>
+            <canvas id="voltageChart"></canvas>
+          </div>
+          <div class="card p-4 bg-gray-800/50 rounded-lg">
+            <h3 class="font-semibold mb-2">Temperature (°C)</h3>
+            <canvas id="tempChart"></canvas>
+          </div>
+        </section>
 
-            // populate cell filter
-            const cellFilter = document.getElementById('cellFilter');
-            cells.forEach(c=>{ const opt=document.createElement('option'); opt.value=c.id; opt.text=c.id; cellFilter.appendChild(opt); });
+        <!-- Alerts -->
+        <section id="alerts" class="card p-4 bg-gray-800/50 rounded-lg">
+          <h3 class="font-semibold mb-3">Anomaly Alerts</h3>
+          <ul id="alertList" class="space-y-2 text-sm"></ul>
+        </section>
+      </main>
+    </div>
+  </div>
 
-            // Chart datasets per cell
-            const colors = ['#22c55e','#f97316','#ef4444','#60a5fa','#a78bfa','#f59e0b'];
-            const labels = [];
-            const voltageDatasets = cells.map((c,i)=>({ label: c.id, data: [], borderColor: colors[i%colors.length], tension:0.25 }));
-            const tempDatasets = cells.map((c,i)=>({ label: c.id, data: [], borderColor: colors[i%colors.length], tension:0.25 }));
+  <script>
+    const authView = document.getElementById('authView');
+    const dashboardView = document.getElementById('dashboardView');
+    const authBtn = document.getElementById('authBtn');
+    const authTitle = document.getElementById('authTitle');
+    const authSwitch = document.getElementById('authSwitch');
+    const usernameDisplay = document.getElementById('usernameDisplay');
+    let isLogin = true;
 
-            // create Chart instances
-            const voltageCtx = document.getElementById('voltageChart').getContext('2d');
-            const tempCtx = document.getElementById('tempChart').getContext('2d');
-            const histCtx = document.getElementById('historicalChart').getContext('2d');
+    // Switch between login and register
+    authSwitch.addEventListener('click', () => {
+      isLogin = !isLogin;
+      authTitle.textContent = isLogin ? 'Login' : 'Register';
+      authBtn.textContent = isLogin ? 'Login' : 'Register';
+      authSwitch.textContent = isLogin
+        ? 'Don’t have an account? Register'
+        : 'Already have an account? Login';
+    });
 
-            const voltageChart = new Chart(voltageCtx, {
-                type: 'line', data: { labels, datasets: voltageDatasets }, options: { animation:false, plugins:{legend:{position:'bottom'}}, scales:{x:{display:true}, y:{title:{display:true,text:'Volts'}}} }
-            });
+    // Handle login/register
+    authBtn.addEventListener('click', () => {
+      const u = username.value.trim();
+      const p = password.value.trim();
+      if (!u || !p) return alert('Enter both fields');
+      const users = JSON.parse(localStorage.getItem('users') || '{}');
+      if (isLogin) {
+        if (users[u] && users[u] === p) {
+          localStorage.setItem('user', u);
+          showDashboard();
+        } else alert('Invalid credentials');
+      } else {
+        if (users[u]) return alert('Username already exists');
+        users[u] = p;
+        localStorage.setItem('users', JSON.stringify(users));
+        alert('Registered successfully! You can now login.');
+        isLogin = true;
+        authTitle.textContent = 'Login';
+        authBtn.textContent = 'Login';
+        authSwitch.textContent = 'Don’t have an account? Register';
+      }
+    });
 
-            const tempChart = new Chart(tempCtx, {
-                type: 'line', data: { labels, datasets: tempDatasets }, options: { animation:false, plugins:{legend:{position:'bottom'}}, scales:{y:{title:{display:true,text:'°C'}}} }
-            });
+    // Logout
+    document.getElementById('logoutBtn').addEventListener('click', () => {
+      localStorage.removeItem('user');
+      showAuth();
+    });
 
-            const historicalChart = new Chart(histCtx, {
-                type: 'line', data: { labels: [], datasets: [
-                    { label: 'Avg Voltage', data: [], borderColor:'#60a5fa', tension:0.25 },
-                    { label: 'Avg Temp', data: [], borderColor:'#f97316', tension:0.25 }
-                ] }, options:{ animation:false, plugins:{legend:{position:'bottom'}}, scales:{ y:{ beginAtZero:false } } }
-            });
+    // Theme toggle
+    document.getElementById('themeToggle').addEventListener('click', () => {
+      document.documentElement.classList.toggle('dark');
+    });
 
-            // table render
-            const tbody = document.getElementById('cellsTbody');
-            function renderTable(filter){ tbody.innerHTML=''; cells.forEach(c=>{
-                if(filter && !Object.values(c).join(' ').toLowerCase().includes(filter.toLowerCase())) return;
-                const tr = document.createElement('tr'); tr.className='hover:bg-gray-700/40';
-                tr.innerHTML = `
-                    <td class="px-3 py-2">${c.id}</td>
-                    <td class="px-3 py-2">${c.voltage.toFixed(3)}</td>
-                    <td class="px-3 py-2">${c.temp.toFixed(1)}</td>
-                    <td class="px-3 py-2">${c.cycles}</td>
-                    <td class="px-3 py-2"><span class="badge ${c.status==='normal'?'bg-green-600':'bg-yellow-500'}">${c.status}</span></td>
-                `;
-                tbody.appendChild(tr);
-            }); }
-            renderTable();
+    // Show dashboard
+    function showDashboard() {
+      const user = localStorage.getItem('user');
+      if (user) {
+        usernameDisplay.textContent = user;
+        authView.classList.add('hidden');
+        dashboardView.classList.remove('hidden');
+        initDashboard();
+      }
+    }
 
-            // stats updates
-            function updateStats(){
-                const total = cells.length;
-                const avgV = (cells.reduce((s,c)=>s+c.voltage,0)/total)||0;
-                const avgT = (cells.reduce((s,c)=>s+c.temp,0)/total)||0;
-                document.getElementById('totalCells').textContent = total;
-                document.getElementById('avgVoltage').textContent = avgV.toFixed(3) + ' V';
-                document.getElementById('cardTotal').textContent = total;
-                document.getElementById('cardAvgV').textContent = avgV.toFixed(3) + ' V';
-                document.getElementById('cardAvgT').textContent = avgT.toFixed(1) + ' °C';
-            }
-            updateStats();
+    // Show login
+    function showAuth() {
+      dashboardView.classList.add('hidden');
+      authView.classList.remove('hidden');
+    }
 
-            // alerts handling
-            const alerts = [];
-            const alertsList = document.getElementById('alertsList');
-            const alertCountEl = document.getElementById('alertCount');
-            function pushAlert(msg, level='warning'){
-                const id = Date.now().toString(36);
-                alerts.unshift({id,msg,level,time:new Date()});
-                renderAlerts();
-            }
-            function renderAlerts(){
-                alertsList.innerHTML=''; alerts.forEach(a=>{
-                    const li = document.createElement('li'); li.className = 'p-3 rounded bg-gray-800/40 flex items-start justify-between';
-                    li.innerHTML = `<div><div class="text-sm font-semibold">${a.msg}</div><div class="text-xs text-gray-400">${a.time.toLocaleString()}</div></div><div class="flex flex-col gap-2"><button data-id="${a.id}" class="resolveBtn text-xs text-green-400">Resolve</button></div>`;
-                    alertsList.appendChild(li);
-                });
-                alertCountEl.textContent = alerts.length?alerts.length:'';
-                document.getElementById('cardAnom').textContent = alerts.length;
-            }
+    // Initialize charts + data simulation
+    function initDashboard() {
+      const cellCount = document.getElementById('cellCount');
+      const avgV = document.getElementById('avgVoltage');
+      const avgT = document.getElementById('avgTemp');
+      const alertList = document.getElementById('alertList');
 
-            alertsList.addEventListener('click', e=>{
-                if(e.target.classList.contains('resolveBtn')){
-                    const id = e.target.dataset.id; const idx = alerts.findIndex(a=>a.id===id); if(idx>-1) alerts.splice(idx,1);
-                    renderAlerts();
-                }
-            });
+      let voltageData = [];
+      let tempData = [];
+      const labels = [];
 
-            document.getElementById('markAllResolved').addEventListener('click', ()=>{ alerts.length=0; renderAlerts(); });
+      const voltageChart = new Chart(document.getElementById('voltageChart'), {
+        type: 'line',
+        data: { labels, datasets: [{ label: 'Voltage', data: voltageData, borderColor: '#22c55e', tension: 0.25 }] },
+        options: { scales: { y: { beginAtZero: false } }, plugins: { legend: { position: 'bottom' } } }
+      });
 
-            // sorting table
-            document.querySelectorAll('#cellsTable thead th[data-key]').forEach(th=>{
-                th.addEventListener('click', ()=>{
-                    const key = th.dataset.key; cells.sort((a,b)=> (a[key]>b[key])?-1:1); renderTable(document.getElementById('filterInput').value);
-                });
-            });
+      const tempChart = new Chart(document.getElementById('tempChart'), {
+        type: 'line',
+        data: { labels, datasets: [{ label: 'Temp', data: tempData, borderColor: '#f97316', tension: 0.25 }] },
+        options: { scales: { y: { beginAtZero: false } }, plugins: { legend: { position: 'bottom' } } }
+      });
 
-            document.getElementById('filterInput').addEventListener('input', e=> renderTable(e.target.value));
+      function updateData() {
+        const v = (3.5 + Math.random() * 0.7).toFixed(3);
+        const t = (25 + Math.random() * 10).toFixed(1);
+        labels.push(new Date().toLocaleTimeString());
+        voltageData.push(v);
+        tempData.push(t);
+        if (labels.length > 15) { labels.shift(); voltageData.shift(); tempData.shift(); }
+        voltageChart.update();
+        tempChart.update();
+        avgV.textContent = v + ' V';
+        avgT.textContent = t + ' °C';
+        cellCount.textContent = 6;
+        if (Math.random() < 0.1) {
+          const alert = document.createElement('li');
+          alert.textContent = `⚠️ Anomaly detected - Voltage ${v}V / Temp ${t}°C`;
+          alert.className = 'bg-gray-800 p-2 rounded';
+          alertList.prepend(alert);
+        }
+      }
+      setInterval(updateData, 2000);
+      updateData();
+    }
 
-            // CSV download
-            document.getElementById('downloadCsv').addEventListener('click', ()=>{
-                const rows = [['Cell ID','Voltage','Temp','Cycles','Status'], ...cells.map(c=>[c.id,c.voltage,c.temp,c.cycles,c.status])];
-                const csv = rows.map(r=>r.join(',')).join('\n');
-                const blob = new Blob([csv],{type:'text/csv'}); const url = URL.createObjectURL(blob);
-                const a = document.createElement('a'); a.href=url; a.download='cells.csv'; a.click(); URL.revokeObjectURL(url);
-            });
-
-            // Download report (simple CSV of historical)
-            document.getElementById('downloadReport').addEventListener('click', ()=>{
-                const rows = [['time','avgVoltage','avgTemp'], ...historicalChart.data.labels.map((l,i)=>[l, historicalChart.data.datasets[0].data[i], historicalChart.data.datasets[1].data[i]])];
-                const csv = rows.map(r=>r.join(',')).join('\n'); const blob=new Blob([csv],{type:'text/csv'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='report.csv'; a.click(); URL.revokeObjectURL(url);
-            });
-
-            // historical update helper
-            function pushHistorical(ts, avgV, avgT){
-                const labels = historicalChart.data.labels; const d0 = historicalChart.data.datasets[0].data; const d1 = historicalChart.data.datasets[1].data;
-                labels.push(ts); d0.push(+avgV.toFixed(3)); d1.push(+avgT.toFixed(1));
-                if(labels.length>30){ labels.shift(); d0.shift(); d1.shift(); }
-                historicalChart.update();
-            }
-
-            // initial seed
-            function seed(){
-                for(let i=0;i<10;i++){ tick(true); }
-            }
-
-            // main tick simulates receiving new telemetry (replace with WebSocket listener)
-            function tick(initial=false){
-                const ts = new Date().toLocaleTimeString(); labels.push(ts); if(labels.length>30) labels.shift();
-                // update cells
-                cells.forEach((c,idx)=>{
-                    // small random walk
-                    c.voltage = +(c.voltage + (Math.random()-0.45)*0.02).toFixed(3);
-                    c.temp = +(c.temp + (Math.random()-0.5)*0.6).toFixed(1);
-                    // status detection
-                    if(c.temp>60 || c.voltage>4.2 || c.voltage<3.0) c.status='anomaly'; else if(c.temp>45 || c.voltage<3.3) c.status='warning'; else c.status='normal';
-                    // push to charts
-                    const vds = voltageChart.data.datasets[idx].data; vds.push(+c.voltage); if(vds.length>30) vds.shift();
-                    const tds = tempChart.data.datasets[idx].data; tds.push(+c.temp); if(tds.length>30) tds.shift();
-                });
-                // shift labels
-                voltageChart.data.labels = labels.slice(); tempChart.data.labels = labels.slice();
-                voltageChart.update(); tempChart.update();
-
-                // compute averages
-                const avgV = (cells.reduce((s,c)=>s+c.voltage,0)/cells.length)||0; const avgT = (cells.reduce((s,c)=>s+c.temp,0)/cells.length)||0;
-                pushHistorical(ts, avgV, avgT);
-                updateStats(); renderTable(document.getElementById('filterInput').value);
-
-                // anomaly detection push
-                cells.forEach(c=>{
-                    if(c.status==='anomaly'){
-                        pushAlert(`${c.id} anomaly: V=${c.voltage.toFixed(3)}V T=${c.temp.toFixed(1)}°C`, 'danger');
-                    } else if(c.status==='warning' && Math.random()<0.08){
-                        pushAlert(`${c.id} warning: check values V=${c.voltage.toFixed(3)} T=${c.temp.toFixed(1)}`, 'warning');
-                    }
-                });
-            }
-
-            seed(); // seed some history
-            // run every 3 seconds (simulate live updates)
-            setInterval(()=>tick(false), 3000);
-
-            // theme toggle
-            const themeToggle = document.getElementById('themeToggle');
-            themeToggle.addEventListener('click', ()=>{
-                document.documentElement.classList.toggle('dark');
-                themeToggle.textContent = document.documentElement.classList.contains('dark')? 'Toggle Light' : 'Toggle Dark';
-            });
-
-            // simple table sort/filter already wired
-
-            // small UX: select cell updates historical filter
-            cellFilter.addEventListener('change', ()=>{
-                const val = cellFilter.value; if(val==='all'){ historicalChart.data.datasets[0].label='Avg Voltage'; historicalChart.data.datasets[1].label='Avg Temp'; } else { historicalChart.data.datasets[0].label = val + ' Voltage'; historicalChart.data.datasets[1].label = val + ' Temp'; }
-                historicalChart.update();
-            });
-
-            // quick resolve: on load show a sample alert
-            pushAlert('⚠️ Cell 5 temperature spike detected (72°C)', 'danger');
-            renderAlerts();
-
-            // --- Tiny UI helpers: toast and modal handlers ---
-            const toastContainer = document.getElementById('toastContainer');
-            function showToast(message, tone = 'info', ms = 3000){
-                const el = document.createElement('div');
-                el.className = 'px-4 py-2 rounded shadow text-sm';
-                el.style.minWidth = '180px';
-                if(tone==='error') el.classList.add('bg-red-600','text-white');
-                else if(tone==='success') el.classList.add('bg-green-600','text-white');
-                else el.classList.add('bg-gray-800','text-gray-100');
-                el.textContent = message;
-                toastContainer.appendChild(el);
-                setTimeout(()=>{ el.style.transition='opacity .3s'; el.style.opacity='0'; setTimeout(()=>el.remove(),300); }, ms);
-            }
-
-            // Make resolve buttons show toast
-            alertsList.addEventListener('click', e=>{
-                if(e.target.classList.contains('resolveBtn')){
-                    const id = e.target.dataset.id; const idx = alerts.findIndex(a=>a.id===id);
-                    if(idx>-1) {
-                        const msg = alerts[idx].msg;
-                        alerts.splice(idx,1);
-                        renderAlerts();
-                        showToast('Resolved: ' + msg, 'success');
-                    }
-                }
-            });
-
-            // mark all resolved feedback
-            document.getElementById('markAllResolved').addEventListener('click', ()=>{ alerts.length=0; renderAlerts(); showToast('All alerts marked resolved', 'success'); });
-
-            // notification button -> scroll to alerts
-            document.getElementById('notifBtn').addEventListener('click', ()=>{
-                const alertsSection = document.getElementById('alerts');
-                if(alertsSection){ alertsSection.scrollIntoView({behavior:'smooth'}); showToast('Opened alerts', 'info'); }
-            });
-
-            // logout action
-            document.getElementById('logoutBtn').addEventListener('click', ()=>{
-                if(confirm('Are you sure you want to logout?')){
-                    showToast('Logged out', 'info');
-                    // placeholder: redirect or clear token
-                    setTimeout(()=>{ /* window.location.href = '/login' */ }, 600);
-                }
-            });
-
-            // settings modal open/close/save
-            const settingsModal = document.getElementById('settingsModal');
-            document.getElementById('settingsBtn').addEventListener('click', ()=>{
-                const saved = localStorage.getItem('wsUrl')||''; document.getElementById('wsUrl').value = saved; settingsModal.classList.remove('hidden');
-            });
-            document.getElementById('closeSettings').addEventListener('click', ()=>{ settingsModal.classList.add('hidden'); showToast('Settings closed'); });
-            document.getElementById('saveSettings').addEventListener('click', ()=>{
-                const v = document.getElementById('wsUrl').value.trim(); if(v){ localStorage.setItem('wsUrl', v); showToast('Settings saved', 'success'); settingsModal.classList.add('hidden'); }
-                else { showToast('Please enter a WebSocket URL', 'error'); }
-            });
-            // close modal with ESC and clicking outside
-            document.addEventListener('keydown', e=>{ if(e.key==='Escape') settingsModal.classList.add('hidden'); });
-            settingsModal.addEventListener('click', e=>{ if(e.target===settingsModal) settingsModal.classList.add('hidden'); });
-
-            // download toasts
-            document.getElementById('downloadCsv').addEventListener('click', ()=>{ showToast('Preparing CSV...', 'info', 1200); });
-            document.getElementById('downloadReport').addEventListener('click', ()=>{ showToast('Preparing report...', 'info', 1200); });
-        </script>
-    </body>
+    // On page load
+    if (localStorage.getItem('user')) showDashboard();
+    else showAuth();
+  </script>
+</body>
 </html>
